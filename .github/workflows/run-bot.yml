@@ -66,7 +66,7 @@ jobs:
              Threads: 4
              Hash: 712
              go_commands:
-              movetime: 100
+              movetime: 3000
             polyglot:
               enabled: false
             online_moves:
