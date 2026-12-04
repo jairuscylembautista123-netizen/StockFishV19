@@ -13,6 +13,9 @@ jobs:
   run-bot:
     runs-on: ubuntu-latest
     timeout-minutes: 345
+    permissions:
+      contents: read
+      actions: write
     steps:
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -28,13 +31,13 @@ jobs:
 
       - name: Download lichess-bot, Stockfish 19 & Fairy-Stockfish
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
           gh repo clone lichess-bot-devs/lichess-bot bot -- --depth 1
           mkdir -p bot/engines
 
           # 1. Download Stockfish (for Standard & Chess960)
-          gh release download --repo official-stockfish/Stockfish --pattern "*linux-x86-64-avx2.tar" -O sf.tar
+          gh release download --repo official-stockfish/Stockfish --pattern "stockfish-linux-x86-64-universal.tar" -O sf.tar
           mkdir -p sf_tmp
           tar -xf sf.tar -C sf_tmp --strip-components=1
           find sf_tmp -type f -executable -name "stockfish*" -exec mv {} bot/engines/stockfish-19 \;
@@ -42,7 +45,7 @@ jobs:
           rm -rf sf.tar sf_tmp
 
           # 2. Download Fairy-Stockfish (for Variants)
-          gh release download --repo fairy-stockfish/Fairy-Stockfish --pattern "*fairy-stockfish-largeboard_x86-64" -O bot/engines/fairy-stockfish
+          gh release download --repo fairy-stockfish/Fairy-Stockfish --pattern "fairy-stockfish-largeboard_x86-64" -O bot/engines/fairy-stockfish
           chmod +x bot/engines/fairy-stockfish
 
       - name: Install dependencies & configure
@@ -254,6 +257,6 @@ jobs:
       - name: Trigger next workflow run
         if: always()
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
           gh workflow run "Run StockFishV19" --repo jairuscylembautista123-netizen/StockFishV19
