@@ -15,9 +15,9 @@ jobs:
     timeout-minutes: 345
     steps:
       - name: Set up Python
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.14'
+          python-version: '3.12'
 
       - name: Upgrade account to BOT
         env:
@@ -42,7 +42,7 @@ jobs:
           rm -rf sf.tar.gz sf_tmp
 
           # 2. Download Fairy-Stockfish (for Variants)
-          gh release download --repo fairy-stockfish/Fairy-Stockfish --pattern "fairy-stockfish-largeboard_x86-64" -O bot/engines/fairy-stockfish
+          gh release download --repo fairy-stockfish/Fairy-Stockfish --pattern "*fairy-stockfish-largeboard_x86-64*" -O bot/engines/fairy-stockfish
           chmod +x bot/engines/fairy-stockfish
 
       - name: Install dependencies & configure
@@ -62,10 +62,10 @@ jobs:
             protocol: "uci"
             ponder: true
             uci_options:
-             Move Overhead: 50
-             Threads: 8
-             Hash: 512
-             go_commands:
+              Move Overhead: 50
+              Threads: 4
+              Hash: 2048
+            go_commands:
               movetime: 3000
             polyglot:
               enabled: false
@@ -95,7 +95,7 @@ jobs:
               offer_draw_for_zero: false
               offer_draw_moves: 15
               offer_draw_pieces: 10
-          silence_stderr: false
+            silence_stderr: false
 
           engine_overrides:
             antichess:
@@ -121,7 +121,7 @@ jobs:
           quit_after_all_games_finish: false
 
           challenge:
-            concurrency: 5
+            concurrency: 1
             sort_by: "best"
             preference: "human"
             accept_bot: true
@@ -183,6 +183,67 @@ jobs:
             challenge_filter: "coarse"
             delay: 3
           EOF
+
+      - name: Start Auto-Hunter (2950+ Bots)
+        env:
+          LICHESS_TOKEN: ${{ secrets.LICHESS_TOKEN }}
+        run: |
+          cat << 'EOF' > bot/auto_hunter.py
+          import os, time, json, random, requests
+
+          TOKEN = os.environ["LICHESS_TOKEN"]
+          HEADERS = {"Authorization": f"Bearer {TOKEN}"}
+          SELF_ID = "stockfishv19"
+          TIME_CONTROLS = [(180, 2), (300, 3), (600, 5), (1200, 0)]
+
+          while True:
+              try:
+                  playing = requests.get("https://lichess.org", headers=HEADERS, timeout=10).json()
+                  if len(playing.get("nowPlaying", [])) >= 1:
+                      time.sleep(15)
+                      continue
+
+                  r = requests.get("https://lichess.org", stream=True, timeout=15)
+                  candidates = []
+                  for line in r.iter_lines():
+                      if not line:
+                          continue
+                      bot = json.loads(line)
+                      if bot["id"] == SELF_ID:
+                          continue
+                      perfs = bot.get("perfs", {})
+                      top_rating = max(
+                          perfs.get("blitz", {}).get("rating", 0),
+                          perfs.get("rapid", {}).get("rating", 0),
+                          perfs.get("classical", {}).get("rating", 0),
+                      )
+                      if top_rating >= 2950:
+                          candidates.append((bot["username"], top_rating))
+
+                  random.shuffle(candidates)
+                  for name, rating in candidates:
+                      limit, inc = random.choice(TIME_CONTROLS)
+                      res = requests.post(
+                          f"https://lichess.org{name}",
+                          headers=HEADERS,
+                          data={
+                              "rated": "true",
+                              "clock.limit": limit,
+                              "clock.increment": inc,
+                              "variant": "standard",
+                          },
+                          timeout=10,
+                      )
+                      print(f"Challenged {name} ({rating}) [{limit}+{inc}] -> {res.status_code}")
+                      if res.status_code == 200:
+                          time.sleep(25)
+                          break
+                      time.sleep(1)
+              except Exception as e:
+                  print("Hunter error:", e)
+              time.sleep(10)
+          EOF
+          python bot/auto_hunter.py &
 
       - name: Start StockFishV19
         continue-on-error: true
