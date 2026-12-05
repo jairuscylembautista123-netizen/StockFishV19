@@ -165,7 +165,7 @@ jobs:
             goodbye_spectators: "cool."
 
           matchmaking:
-            allow_matchmaking: false
+            allow_matchmaking: true
             allow_during_games: false
             challenge_variant: "standard"
             challenge_timeout: 1
