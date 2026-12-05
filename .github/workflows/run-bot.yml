@@ -63,7 +63,7 @@ jobs:
             name: "stockfish-19"
             working_dir: ""
             protocol: "uci"
-            ponder: true
+            ponder: false
             uci_options:
               Move Overhead: 50
               Threads: 8
