@@ -13,14 +13,11 @@ jobs:
   run-bot:
     runs-on: ubuntu-latest
     timeout-minutes: 345
-    permissions:
-      contents: read
-      actions: write
     steps:
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
-          python-version: '3.12'
+          python-version: '3.14'
 
       - name: Upgrade account to BOT
         env:
@@ -31,13 +28,13 @@ jobs:
 
       - name: Download lichess-bot, Stockfish 19 & Fairy-Stockfish
         env:
-          GH_TOKEN: ${{ secrets.GH_PAT }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh repo clone lichess-bot-devs/lichess-bot bot -- --depth 1
           mkdir -p bot/engines
 
-          # 1. Download Stockfish 19 (for Standard & Chess960)
-          gh release download --repo official-stockfish/Stockfish --pattern "stockfish-linux-x86-64-universal.tar.gz" -O sf.tar.gz
+          # 1. Download Stockfish (for Standard & Chess960)
+          gh release download --repo official-stockfish/Stockfish --pattern "*linux-x86-64*" -O sf.tar.gz
           mkdir -p sf_tmp
           tar -xzf sf.tar.gz -C sf_tmp --strip-components=1
           find sf_tmp -type f -executable -name "stockfish*" -exec mv {} bot/engines/stockfish-19 \;
@@ -76,21 +73,21 @@ jobs:
               max_out_of_book_moves: 99
               max_retries: 2
               max_depth: 9999
-            lichess_cloud_analysis:
-              enabled: true
-              min_eval_depth: 0
-              move_quality: "best"
-            lichess_opening_explorer:
-              enabled: true
-              source: "masters"
-              sort: "winrate"
-              min_games: 10
-            online_egtb:
-              enabled: true
-              source: "lichess"
-              min_time: 0.1
-              max_pieces: 7
-              move_quality: "best"
+              lichess_cloud_analysis:
+                enabled: true
+                min_eval_depth: 0
+                move_quality: "best"
+              lichess_opening_explorer:
+                enabled: true
+                source: "masters"
+                sort: "winrate"
+                min_games: 10
+              online_egtb:
+                enabled: true
+                source: "lichess"
+                min_time: 0.1
+                max_pieces: 7
+                move_quality: "best"
             draw_or_resign:
               resign_enabled: false
               offer_draw_enabled: false
@@ -168,7 +165,7 @@ jobs:
             goodbye_spectators: "cool."
 
           matchmaking:
-            allow_matchmaking: true
+            allow_matchmaking: false
             allow_during_games: false
             challenge_variant: "standard"
             challenge_timeout: 1
@@ -187,67 +184,6 @@ jobs:
             delay: 3
           EOF
 
-      - name: Start Auto-Hunter (2950+ Bots)
-        env:
-          LICHESS_TOKEN: ${{ secrets.LICHESS_TOKEN }}
-        run: |
-          cat << 'EOF' > bot/auto_hunter.py
-          import os, time, json, random, requests
-
-          TOKEN = os.environ["LICHESS_TOKEN"]
-          HEADERS = {"Authorization": f"Bearer {TOKEN}"}
-          SELF_ID = "stockfishv19"
-          TIME_CONTROLS = [(180, 2), (300, 3), (600, 5), (1200, 0)]
-
-          while True:
-              try:
-                  playing = requests.get("https://lichess.org", headers=HEADERS, timeout=10).json()
-                  if len(playing.get("nowPlaying", [])) >= 1:
-                      time.sleep(15)
-                      continue
-
-                  r = requests.get("https://lichess.org", stream=True, timeout=15)
-                  candidates = []
-                  for line in r.iter_lines():
-                      if not line:
-                          continue
-                      bot = json.loads(line)
-                      if bot["id"] == SELF_ID:
-                          continue
-                      perfs = bot.get("perfs", {})
-                      top_rating = max(
-                          perfs.get("blitz", {}).get("rating", 0),
-                          perfs.get("rapid", {}).get("rating", 0),
-                          perfs.get("classical", {}).get("rating", 0),
-                      )
-                      if top_rating >= 2950:
-                          candidates.append((bot["username"], top_rating))
-
-                  random.shuffle(candidates)
-                  for name, rating in candidates:
-                      limit, inc = random.choice(TIME_CONTROLS)
-                      res = requests.post(
-                          f"https://lichess.org{name}",
-                          headers=HEADERS,
-                          data={
-                              "rated": "true",
-                              "clock.limit": limit,
-                              "clock.increment": inc,
-                              "variant": "standard",
-                          },
-                          timeout=10,
-                      )
-                      print(f"Challenged {name} ({rating}) [{limit}+{inc}] -> {res.status_code}")
-                      if res.status_code == 200:
-                          time.sleep(25)
-                          break
-                      time.sleep(1)
-              except Exception as e:
-                  print("Hunter error:", e)
-                  time.sleep(10)
-          EOF
-          python bot/auto_hunter.py &
-
       - name: Start StockFishV19
         continue-on-error: true
         run: |
@@ -259,4 +195,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GH_PAT }}
         run: |
-          gh workflow run "Run StockFishV19" --repo jairuscylembautista123-netizen/StockFishV19
+          gh workflow run "Run StockFishV19" --repo ${{ github.repository }}
