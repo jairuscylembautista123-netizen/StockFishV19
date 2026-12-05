@@ -66,8 +66,8 @@ jobs:
             ponder: true
             uci_options:
               Move Overhead: 50
-              Threads: 4
-              Hash: 2048
+              Threads: 8
+              Hash: 512
             go_commands:
               movetime: 3000
             polyglot:
@@ -124,7 +124,7 @@ jobs:
           quit_after_all_games_finish: false
 
           challenge:
-            concurrency: 1
+            concurrency: 5
             sort_by: "best"
             preference: "human"
             accept_bot: true
