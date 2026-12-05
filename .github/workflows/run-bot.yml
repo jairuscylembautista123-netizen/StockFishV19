@@ -98,7 +98,7 @@ jobs:
               offer_draw_for_zero: false
               offer_draw_moves: 15
               offer_draw_pieces: 10
-            silence_stderr: false
+          silence_stderr: false
 
           engine_overrides:
             antichess:
